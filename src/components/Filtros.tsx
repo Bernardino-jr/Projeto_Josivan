@@ -6,7 +6,7 @@ interface FiltrosProps {
 
 export function Filtros({ abrirModal, termoBusca, aoMudarBusca }: FiltrosProps) {
   return (
-    <div className="max-w-4xl p-3 bg-white rounded-lg border border-gray-200">
+    <div className="w-full p-3 bg-white rounded-lg border border-gray-200">
       <form
         onSubmit={(e) => e.preventDefault()}
         className="flex gap-4"
