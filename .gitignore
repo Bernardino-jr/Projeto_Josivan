@@ -30,3 +30,6 @@ dist-ssr
 # Back-end empacotado para a Vercel (gerado no build)
 api/_backend.cjs
 .vercel
+
+# Modelo de configuração (sem segredos) pode ir para o GitHub
+!.env.example
