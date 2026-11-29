@@ -1,4 +1,4 @@
-const URL_BASE_API = import.meta.env.VITE_API_URL || 'http://localhost:3333/api';
+const URL_BASE_API = import.meta.env.VITE_API_URL || '/api';
 const CHAVE_TOKEN_STORAGE = '@uninassau_ads:token';
 const CHAVE_USUARIO_STORAGE = '@uninassau_ads:usuario';
 
