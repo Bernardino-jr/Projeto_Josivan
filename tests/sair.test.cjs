@@ -30,7 +30,10 @@ function montarNavbar(autenticado) {
   const api = carregar('src/services/api.ts', {});
   const { Navbar } = carregar('src/components/Navbar.tsx', {
     '../services/api': api,
-    'react-router-dom': { useNavigate: () => (url, opcoes) => { destino = { url, opcoes }; } },
+    'react-router-dom': {
+      useNavigate: () => (url, opcoes) => { destino = { url, opcoes }; },
+      useLocation: () => ({ pathname: '/repositorio' }),
+    },
     react: { createElement: (type, props, ...children) => ({ type, props, children: children.flat(Infinity) }) },
   });
   function elementos(no) {
