@@ -52,7 +52,11 @@ export function Login() {
           return;
         }
 
-        setMensagemSucesso('Cadastro realizado com sucesso! Agora faça seu login.');
+        setMensagemSucesso(
+          dados.solicitacao
+            ? 'Cadastro realizado com sucesso! Seu pedido de perfil foi enviado ao administrador. Agora faça seu login.'
+            : 'Cadastro realizado com sucesso! Agora faça seu login.'
+        );
         setModoCadastro(false); // Volta automaticamente para o modo Login
         setSenha('');
       } else {
@@ -166,8 +170,12 @@ export function Login() {
                     <option value="aluno">Aluno</option>
                     <option value="representante">Representante</option>
                     <option value="professor">Professor</option>
-                    <option value="dev">Dev</option>
                   </select>
+                  {cargo !== 'aluno' && (
+                    <p className="text-xs text-gray-600 mt-1">
+                      Você entrará como Aluno até um administrador aprovar seu pedido.
+                    </p>
+                  )}
                 </div>
               </>
             )}

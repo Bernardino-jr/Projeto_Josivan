@@ -1,7 +1,18 @@
 import { useNavigate } from 'react-router-dom';
-import { encerrarSessao, obterToken } from '../services/api';
+import { PAPEIS_MODERACAO, Sessao, encerrarSessao, obterToken, temAlgumPapel } from '../services/api';
 
-export function Navbar() {
+interface NavbarProps {
+  sessao?: Sessao | null;
+  contadores?: { materiaisPendentes: number; pedidosPendentes: number };
+}
+
+interface LinkMenu {
+  rotulo: string;
+  caminho: string;
+  contador?: number;
+}
+
+export function Navbar({ sessao = null, contadores }: NavbarProps = {}) {
   const navigate = useNavigate();
 
   function lidarComSaida() {
@@ -9,23 +20,52 @@ export function Navbar() {
     navigate('/', { replace: true });
   }
 
+  // Cada pessoa vê só os links que pode usar.
+  // "Início" aparece sempre: logado vai para o repositório, deslogado para o login.
+  const links: LinkMenu[] = [
+    { rotulo: 'Início', caminho: obterToken() ? '/repositorio' : '/' },
+  ];
+  if (sessao) {
+    links.push({ rotulo: 'Meus envios', caminho: '/meus-envios' });
+    if (temAlgumPapel(sessao, PAPEIS_MODERACAO)) {
+      links.push({ rotulo: 'Moderação', caminho: '/moderacao', contador: contadores?.materiaisPendentes });
+    }
+    if (temAlgumPapel(sessao, ['ADMINISTRADOR'])) {
+      links.push({ rotulo: 'Usuários', caminho: '/usuarios', contador: contadores?.pedidosPendentes });
+    }
+  }
+
   return (
-    <nav className="bg-white border-b border-gray-200 py-4 px-6 flex justify-between items-center shadow-sm relative z-10">
+    <nav className="bg-white border-b border-gray-200 py-4 px-6 flex flex-nowrap gap-4 justify-between items-center shadow-sm relative z-10">
       
-      {/* Esquerda: Título */}
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold text-yellow-500">
+      {/* Esquerda: Logo + Título + menu conforme os papéis */}
+      <div className="flex flex-nowrap items-center gap-4">
+        <img src="/aba.png" alt="Logo UNINASSAU" className="h-20 w-20 object-contain" />
+        <h1 className="text-xl font-bold text-yellow-500 whitespace-nowrap">
           Repositório Acadêmico
         </h1>
+        {links.map((link) => (
+          <button
+            key={link.caminho}
+            type="button"
+            onClick={() => navigate(link.caminho)}
+            className="text-sm font-semibold text-blue-700 hover:text-yellow-500 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
+          >
+            {link.rotulo}
+            {link.contador ? (
+              <span className="bg-red-600 text-white text-xs rounded-full px-2 py-0.5">{link.contador}</span>
+            ) : null}
+          </button>
+        ))}
       </div>
 
       {/* Direita: Link Oficial do Portal */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-nowrap items-center gap-2">
         <a 
           href="https://aluno.sereduc.com/" 
           target="_blank" 
           rel="noopener noreferrer"
-          className="bg-yellow-500 hover:bg-blue-700 text-white font-semibold py-2.5 px-6 rounded-md transition-colors shadow-sm inline-block text-sm"
+          className="bg-yellow-500 hover:bg-blue-700 text-white font-semibold py-1.5 px-3 rounded-md transition-colors shadow-sm inline-block text-xs whitespace-nowrap"
         >
           Acessar Portal do Aluno
         </a>
@@ -33,7 +73,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={lidarComSaida}
-            className="bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 px-6 rounded-md transition-colors shadow-sm inline-block text-sm cursor-pointer"
+            className="bg-red-600 hover:bg-red-700 text-white font-semibold py-1.5 px-3 rounded-md transition-colors shadow-sm inline-block text-xs cursor-pointer"
           >
             Sair
           </button>

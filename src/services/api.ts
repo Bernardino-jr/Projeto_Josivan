@@ -1,4 +1,4 @@
-const URL_BASE_API = import.meta.env.VITE_API_URL || 'http://localhost:3333/api';
+const URL_BASE_API = import.meta.env.VITE_API_URL || '/api';
 const CHAVE_TOKEN_STORAGE = '@uninassau_ads:token';
 const CHAVE_USUARIO_STORAGE = '@uninassau_ads:usuario';
 
@@ -20,6 +20,57 @@ export function obterToken(): string | null {
 export function encerrarSessao(): void {
   localStorage.removeItem(CHAVE_TOKEN_STORAGE);
   localStorage.removeItem(CHAVE_USUARIO_STORAGE);
+}
+
+export const PAPEIS_MODERACAO = ['PROFESSOR', 'MODERADOR', 'ADMINISTRADOR'];
+
+export interface Sessao {
+  usuario: UsuarioLogado;
+  papeis: string[];
+  solicitacoesPendentes: string[];
+}
+
+export function temAlgumPapel(sessao: Sessao | null, exigidos: string[]): boolean {
+  return Boolean(sessao?.papeis.some((papel) => exigidos.includes(papel)));
+}
+
+// Chama a API com o token da sessão. Devolve o JSON da resposta ou lança
+// um Error com a mensagem pronta para mostrar na tela.
+export async function requisicaoAutenticada<T = any>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${URL_BASE_API}${caminho}`, {
+      ...opcoes,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(opcoes.headers || {}),
+        Authorization: `Bearer ${obterToken() ?? ''}`,
+      },
+    });
+  } catch {
+    throw new Error('Erro de conexão com o servidor. Verifique se o Back-end está ativo.');
+  }
+
+  if (resposta.status === 401) {
+    encerrarSessao();
+    window.location.assign('/');
+    throw new Error('Sua sessão expirou. Entre novamente.');
+  }
+
+  let dados: any;
+  try {
+    dados = await resposta.json();
+  } catch {
+    throw new Error(`O servidor retornou uma resposta inválida (HTTP ${resposta.status}).`);
+  }
+
+  if (resposta.status === 403) {
+    throw new Error('Você não tem permissão para isso.');
+  }
+  if (!resposta.ok) {
+    throw new Error(dados?.erro || `Erro ${resposta.status} ao falar com o servidor.`);
+  }
+  return dados as T;
 }
 
 export { URL_BASE_API };

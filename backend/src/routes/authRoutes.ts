@@ -2,7 +2,9 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { supabase } from '../config/supabase';
-import { DadosUsuarioToken } from '../middlewares/authMiddleware';
+import { DadosUsuarioToken, RequisicaoAutenticada, verificarToken } from '../middlewares/authMiddleware';
+import { atribuirPapel, buscarIdPapel, buscarPapeis } from '../services/papeis';
+import { papelSolicitadoPorCargo } from '../services/regrasPapeis';
 
 const router = Router();
 
@@ -17,7 +19,7 @@ function gerarTokenAcesso(usuario: DadosUsuarioToken): string {
 
 // POST /api/auth/register — Cadastro de novo estudante
 router.post('/register', async (req: Request, res: Response) => {
-  const { matricula, nome, email, senha } = req.body;
+  const { matricula, nome, email, senha, cargo } = req.body;
 
   if (!matricula || !nome || !email || !senha) {
     return res.status(400).json({ erro: 'Preencha matrícula, nome completo, e-mail e senha.' });
@@ -52,8 +54,29 @@ router.post('/register', async (req: Request, res: Response) => {
     return res.status(ehDuplicidade ? 409 : 400).json({ erro: mensagemErro });
   }
 
+  // Todo cadastro entra como ALUNO. Professor/Representante gera um pedido
+  // que um administrador aprova ou recusa na tela "Usuários".
+  const papelSolicitado = papelSolicitadoPorCargo(cargo);
+  try {
+    await atribuirPapel(usuarioCriado.id_usuario, 'ALUNO');
+
+    if (papelSolicitado) {
+      const idPapel = await buscarIdPapel(papelSolicitado);
+      const { error: erroSolicitacao } = await supabase
+        .from('solicitacao_papel')
+        .insert([{ id_usuario: usuarioCriado.id_usuario, id_papel: idPapel }]);
+      if (erroSolicitacao) throw new Error(erroSolicitacao.message);
+    }
+  } catch (erro) {
+    console.error('Cadastro criado, mas falhou ao registrar papel/pedido:', erro);
+    return res.status(500).json({
+      erro: 'Conta criada, mas não foi possível registrar o perfil. Avise um administrador.',
+    });
+  }
+
   return res.status(201).json({
     mensagem: 'Cadastro realizado com sucesso!',
+    solicitacao: papelSolicitado,
     usuario: {
       id_usuario: usuarioCriado.id_usuario,
       matricula: usuarioCriado.matricula,
@@ -99,6 +122,34 @@ router.post('/login', async (req: Request, res: Response) => {
     token: gerarTokenAcesso(dadosToken),
     usuario: dadosToken,
   });
+});
+
+// GET /api/auth/eu — Dados da pessoa logada, papéis atuais e pedidos pendentes
+router.get('/eu', verificarToken, async (req: RequisicaoAutenticada, res: Response) => {
+  if (!supabase) {
+    return res.status(503).json({ erro: 'Banco de dados ainda não configurado no .env.' });
+  }
+
+  const usuario = req.usuario!;
+
+  try {
+    const papeis = await buscarPapeis(usuario.id_usuario);
+
+    const { data: pendentes, error } = await supabase
+      .from('solicitacao_papel')
+      .select('papel ( nome )')
+      .eq('id_usuario', usuario.id_usuario)
+      .eq('status', 'PENDENTE');
+    if (error) throw new Error(error.message);
+
+    return res.status(200).json({
+      usuario,
+      papeis,
+      solicitacoesPendentes: (pendentes || []).map((linha: any) => linha.papel?.nome).filter(Boolean),
+    });
+  } catch {
+    return res.status(503).json({ erro: 'Não foi possível carregar seus dados agora.' });
+  }
 });
 
 export default router;

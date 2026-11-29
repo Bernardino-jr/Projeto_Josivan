@@ -31,7 +31,7 @@ function montarNavbar(autenticado) {
   const { Navbar } = carregar('src/components/Navbar.tsx', {
     '../services/api': api,
     'react-router-dom': { useNavigate: () => (url, opcoes) => { destino = { url, opcoes }; } },
-    react: { createElement: (type, props, ...children) => ({ type, props, children }) },
+    react: { createElement: (type, props, ...children) => ({ type, props, children: children.flat(Infinity) }) },
   });
   function elementos(no) {
     return no && typeof no === 'object' ? [no, ...no.children.flatMap(elementos)] : [];
