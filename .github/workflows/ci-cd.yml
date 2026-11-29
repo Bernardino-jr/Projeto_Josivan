@@ -1,0 +1,132 @@
+# =============================================================================
+# Pipeline CI/CD — Repositório Acadêmico ADS
+# -----------------------------------------------------------------------------
+# CI (Integração Contínua): roda em todo push e em todo Pull Request.
+#    Instala front e back, verifica padrão de código (lint), tipos (TypeScript),
+#    executa os testes e gera os builds. Se algo falhar, o PR fica marcado em
+#    vermelho e o deploy não acontece.
+#
+# CD (Entrega Contínua): roda só em push na branch main, depois da CI passar.
+#    Publica o sistema na Vercel (https://projeto-josivan.vercel.app).
+#    Precisa de 3 secrets no repositório (Settings → Secrets and variables →
+#    Actions): VERCEL_TOKEN, VERCEL_ORG_ID e VERCEL_PROJECT_ID.
+#    Sem eles, o deploy é pulado com um aviso (a CI continua valendo).
+# =============================================================================
+
+name: CI/CD
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch: # permite rodar manualmente pela aba Actions
+
+# Se chegar um push novo na mesma branch, cancela a execução antiga.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  ci:
+    name: CI — lint, tipos, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v5
+
+      - name: Instalar Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+
+      - name: Instalar dependências do front-end
+        run: npm ci
+
+      - name: Instalar dependências do back-end
+        run: npm ci --prefix backend
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Verificar tipos do front-end
+        run: npx tsc --noEmit -p .
+
+      - name: Verificar tipos do back-end
+        working-directory: backend
+        run: npx tsc --noEmit
+
+      - name: Testes automatizados
+        run: node --test tests/*.test.cjs
+
+      - name: Build do front-end (Vite)
+        run: npm run build
+
+      - name: Empacotar a API (como na Vercel)
+        run: npm run bundle --prefix backend
+
+      - name: Conferir se a API empacotada carrega
+        run: node -e "const m = require('./api/_backend.cjs'); if (typeof (m.default ?? m) !== 'function') { throw new Error('api/_backend.cjs não exporta o app Express'); } console.log('API empacotada OK');"
+
+  # ---------------------------------------------------------------------------
+  deploy:
+    name: CD — deploy na Vercel (produção)
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: producao
+      url: https://projeto-josivan.vercel.app
+
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+    steps:
+      - name: Verificar se os secrets da Vercel existem
+        id: secrets
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::warning::Deploy pulado: configure VERCEL_TOKEN, VERCEL_ORG_ID e VERCEL_PROJECT_ID em Settings → Secrets and variables → Actions."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Baixar o código
+        if: steps.secrets.outputs.ok == 'true'
+        uses: actions/checkout@v5
+
+      - name: Instalar Node.js 22
+        if: steps.secrets.outputs.ok == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Instalar a Vercel CLI
+        if: steps.secrets.outputs.ok == 'true'
+        run: npm install --global vercel@latest
+
+      - name: Baixar configurações e variáveis de produção da Vercel
+        if: steps.secrets.outputs.ok == 'true'
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build de produção (segue o vercel.json)
+        if: steps.secrets.outputs.ok == 'true'
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+
+      - name: Publicar na Vercel
+        if: steps.secrets.outputs.ok == 'true'
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

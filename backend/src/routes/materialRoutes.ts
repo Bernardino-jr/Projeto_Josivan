@@ -6,7 +6,8 @@ import { PAPEIS_MODERACAO, validarModeracao } from '../services/regrasPapeis';
 
 const router = Router();
 
-const LIMITE_TAMANHO_ARQUIVO_BYTES = 10 * 1024 * 1024; // 10 MB
+// 4 MB: a Vercel recusa requisições acima de 4,5 MB.
+const LIMITE_TAMANHO_ARQUIVO_BYTES = 4 * 1024 * 1024;
 const BUCKET_STORAGE = 'materiais';
 const TEMPO_EXPIRACAO_LINK_SEGUNDOS = 60 * 10; // 10 minutos
 const TIPOS_MIME_PERMITIDOS = [
