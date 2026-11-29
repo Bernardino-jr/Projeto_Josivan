@@ -153,7 +153,7 @@ export function Modal({ fecharModal, aoEnviarComSucesso }: ModalProps) {
             <span className="text-gray-600 font-medium text-sm">
               {arquivo ? arquivo.name : 'Clique para selecionar o arquivo'}
             </span>
-            <span className="text-gray-400 text-xs">Suporta PDF, JPG, PNG e TXT (Max 10MB)</span>
+            <span className="text-gray-400 text-xs">Suporta PDF, JPG, PNG e TXT (Máx. 4 MB)</span>
             <input
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,.txt"

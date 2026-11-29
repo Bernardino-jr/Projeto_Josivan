@@ -26,3 +26,7 @@ dist-ssr
 # Variáveis de ambiente
 .env
 .env.*
+
+# Back-end empacotado para a Vercel (gerado no build)
+api/_backend.cjs
+.vercel
