@@ -7,7 +7,7 @@
 #    vermelho e o deploy não acontece.
 #
 # CD (Entrega Contínua): roda só em push na branch main, depois da CI passar.
-#    Publica o sistema na Vercel (https://projeto-josivan.vercel.app).
+#    Publica o sistema na Vercel (https://acervo-ads-uninassau.vercel.app).
 #    Precisa de 3 secrets no repositório (Settings → Secrets and variables →
 #    Actions): VERCEL_TOKEN, VERCEL_ORG_ID e VERCEL_PROJECT_ID.
 #    Sem eles, o deploy é pulado com um aviso (a CI continua valendo).
@@ -87,7 +87,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: producao
-      url: https://projeto-josivan.vercel.app
+      url: https://acervo-ads-uninassau.vercel.app
 
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

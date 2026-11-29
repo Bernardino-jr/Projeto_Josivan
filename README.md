@@ -8,7 +8,7 @@
 
 O curso de Análise e Desenvolvimento de Sistemas da UNINASSAU compartilha resumos, apostilas e exercícios num só lugar. Professores e moderadores revisam cada material antes de publicar.
 
-[**🌐 Acessar o sistema**](https://projeto-josivan.vercel.app) · [Como rodar](#-como-rodar-localmente) · [API](#-api) · [Banco de dados](#-banco-de-dados)
+[**🌐 Acessar o sistema**](https://acervo-ads-uninassau.vercel.app) · [Como rodar](#-como-rodar-localmente) · [API](#-api) · [Banco de dados](#-banco-de-dados)
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
@@ -277,7 +277,7 @@ Sem esses secrets, a etapa de deploy é pulada com um aviso e a CI continua func
 
 ## ☁️ Deploy
 
-O sistema está publicado na **Vercel**: **https://projeto-josivan.vercel.app**
+O sistema está publicado na **Vercel**: **https://acervo-ads-uninassau.vercel.app**
 
 - A Vercel lê o [`vercel.json`](vercel.json). Ela instala as dependências do front e do back, empacota a API com esbuild, gera o site com o Vite e envia `/api/*` para a função `api/index.js`.
 - Cada `git push` na branch publicada gera um deploy novo em uns 30 segundos.
