@@ -515,3 +515,134 @@ Pendente: decisão de autenticação (Supabase Auth x JWT próprio),
 * **Escopo preservado:** Sem mudanças no esquema do banco, nas credenciais, nas rotas do back-end, no upload ou na busca. O seletor Perfil / Cargo foi mantido; a API atual não salva esse campo nem concede permissões a partir dele.
 * **Inicialização:** O back-end foi iniciado com `npm.cmd run dev` dentro de `backend/`. Para usar o projeto localmente, manter dois terminais: na raiz executar `npm.cmd run dev` (front-end, porta 4000); na pasta `backend` executar `npm.cmd run dev` (API, porta 3333). Em shells sem a restrição do PowerShell, pode-se usar `npm run dev`. Não foi alterada a política de execução do Windows. A variável opcional `VITE_API_URL` continua prevalecendo sobre o endereço local padrão.
 * **Validação:** Endpoint `/api/health` respondeu HTTP 200. Cadastro real pela API respondeu HTTP 201; login da conta criada respondeu HTTP 200 e gerou token. As contas temporárias utilizadas foram removidas e a ausência foi confirmada no banco. Não foram usados dados pessoais do usuário. Compilações do front-end e do back-end e lint passaram. Testes de regressão em `tests/cadastro.test.cjs` verificam envio da rota/campos, confirmação de sucesso, exibição de erro da API, resposta não JSON e falha de conexão. Executar com `node --test tests/cadastro.test.cjs` após instalar as dependências da raiz e de `backend`. Os testes do formulário isolam rede e hooks; o teste real de persistência foi executado separadamente pela API, sem automação do navegador.
+
+
+---
+
+# Trilha Integração, Moderação, Deploy e CI/CD (28/11/2026)
+
+## Fase 25: Diagnóstico do Proxy do Vite e Conflito de Portas
+* **Prompt:** *"apareceu isso. [Print do terminal: `[vite] http proxy error: /api/auth/login — Error: connect ECONNREFUSED 127.0.0.1:3333`]"*
+* **Objetivo/Solução:** Entender que o Vite (porta `4000`) repassa as chamadas `/api` para o back-end em `127.0.0.1:3333`, e que o erro `ECONNREFUSED` significa que não havia nenhum servidor escutando nessa porta. Foram encontrados dois problemas: o back-end não estava rodando, e o `backend/.env` tinha `PORT=4000`, a mesma porta do Vite.
+* **Ação Executada:** Troca para `PORT=3333` no `backend/.env` e inicialização do back-end com `npm run dev`. A rota `/api/auth/login` passou a responder (HTTP `400` para corpo vazio, como esperado). Ficou definida a regra de rodar **dois terminais**: back-end na `3333` e Vite na `4000`.
+
+## Fase 26: Erro "Conexão com o servidor" no Cadastro e Sincronização com o Repositório
+* **Prompt:** *"[Print da tela Criar Nova Conta com 'Erro de conexão com o servidor. Verifique se o Back-end está ativo.']"* / *"o seguinte, vamos puxar o arquivo atualizado para a gente ver como tá. E atualizar esse aqui."*
+* **Objetivo/Solução:** Descobrir que a tela chamava `/api/auth/cadastro`, rota que não existe (a correta é `/api/auth/register`), e não enviava o `email`, obrigatório na tabela `usuario`. O 404 em HTML quebrava o `resposta.json()` e caía no `catch` genérico de "erro de conexão".
+* **Ação Executada:** Correção local feita e depois **descartada**, porque o `git fetch` mostrou que o PR #3 do colega já trazia a mesma correção, mais completa (campo E-mail e tratamento de resposta não JSON). Execução de `git pull --ff-only` preservando as alterações locais (`api.ts`, `vite.config.js`, `Rodape.tsx`) e validação dos testes novos (`cadastro.test.cjs` e `sair.test.cjs`: 6/6 passando).
+
+## Fase 27: Textos Trocados na Tela ("Materiais de ciz") — Tradutor do Navegador
+* **Prompt:** *"as nomeclarturas estão assim pra mim. Respositorio Acad. / Materiais de ciz. o que esta errado ?"*
+* **Objetivo/Solução:** Identificar que o código estava correto e que o **tradutor automático do Chrome** "traduzia" textos que já estavam em português, porque o `index.html` declarava `lang="en"`. Exemplos: "Materiais de Estudo" virava "Materiais de ciz", "Adicionar" virava "plástico" e "mantido" virava "bloqueado".
+* **Ação Executada:** Alteração do `index.html` para `<html lang="pt-BR" translate="no">` e inclusão de `<meta name="google" content="notranslate" />`. Validado pelo print seguinte, com todos os textos corretos.
+
+## Fase 28: Entendimento das Portas e Comandos de Versionamento
+* **Prompt:** *"Tá na porta 333. Se eu rodar de novo, vou conseguir rodar?"* / *"pq o 4000 ?"* / *"não, me de os comandos que eu faço."*
+* **Objetivo/Solução:** Explicar que a porta `4000` vem de `server.port` no `vite.config.js` (o padrão do Vite seria `5173`), que o back-end usa a `3333` definida no `.env`, e que não se pode subir dois servidores na mesma porta (`EADDRINUSE`).
+* **Ação Executada:** Passo a passo de `git status`, `git add`, `git commit` e as duas opções de envio (direto na `main` ou branch + Pull Request), com o lembrete de que o `backend/.env` está no `.gitignore` e cada integrante precisa configurar `PORT=3333` no seu.
+
+## Fase 29: Levantamento e Desenho da Moderação de Materiais (Brainstorming)
+* **Prompt:** *"o professeor é um moderador, ele ve quando o aluno posta algum material, e ele diz se pode ser publicado ou não. existe essa parte do front end, back end e banco ?"* / *"como eu vou saber se o usuario é moderador e pode aprovar algo? em qual tabela eu vejo isso no banco ?"* / *"a gente não quer fazer isso via banco, a gente quer que o usuário, o professor, ou até mesmo o moderador, ou o administrador consiga fazer isso sem ser via banco."*
+* **Objetivo/Solução:** Diagnóstico das três camadas:
+  * **Banco:** pronto (status `PENDENTE`/`APROVADO`/`REJEITADO`, tabela `moderacao`, papéis em `papel`/`usuario_papel`).
+  * **Back-end:** parcial, e com uma **falha de segurança**: `PATCH /api/materiais/:id/status` aceitava qualquer usuário logado.
+  * **Front-end:** sem nenhuma tela de moderação.
+* **Decisões tomadas (uma pergunta por vez):**
+  * Papéis: a pessoa **pede no cadastro** e o **administrador confirma** na tela "Usuários".
+  * Cargo no cadastro: Aluno → ALUNO; Representante → pede MODERADOR; Professor → pede PROFESSOR; "Dev" removido.
+  * Retorno para o aluno: tela **"Meus envios"** com status e motivo da rejeição (o reenvio fica para depois).
+  * Permissões: o back-end **consulta `usuario_papel` a cada requisição** (a mudança vale na hora, sem novo login).
+* **Ação Executada:** Desenho aprovado em duas partes (banco + back-end e telas) e registrado em `docs/superpowers/specs/2026-11-28-moderacao-e-papeis-design.md`. Plano de implementação em 10 tarefas em `docs/superpowers/plans/2026-11-28-moderacao-e-papeis.md`.
+
+## Fase 30: Implementação da Moderação e Gestão de Papéis
+* **Prompt:** *"pode implementar."*
+* **Objetivo/Solução:** Implementar o desenho com TDD, separando as regras de negócio em **funções puras**, testáveis sem banco.
+* **Ação Executada:**
+  * **Banco:** migration `20261128000010_solicitacao_papel.sql` com a tabela `solicitacao_papel` (um pedido pendente por pessoa e papel), `pode_moderar()` incluindo PROFESSOR e o papel ALUNO para quem não tinha nenhum.
+  * **Back-end:**
+    * `services/regrasPapeis.ts` (regras puras) e `services/papeis.ts` (acesso ao banco).
+    * Middleware `exigirPapel` em `authMiddleware.ts`.
+    * Cadastro concede ALUNO e registra o pedido de papel.
+    * Rotas novas: `GET /api/auth/eu`, `GET /api/materiais/pendentes`, `GET /api/materiais/meus` e `routes/usuarioRoutes.ts` (`GET /api/usuarios`, `PATCH /api/usuarios/solicitacoes/:id`, `PUT /api/usuarios/:id/papeis`).
+    * O `PATCH /status` agora exige papel de moderação e bloqueia quem tenta moderar o próprio material.
+    * Script `npm run criar-admin -- <matrícula>`.
+  * **Front-end:**
+    * Telas `Moderacao.tsx` (aprovar e rejeitar com motivo obrigatório), `Usuarios.tsx` (pedidos pendentes e caixas de papéis) e `MeusEnvios.tsx` (etiquetas de status).
+    * Componentes `Pagina.tsx` e `EtiquetaStatus.tsx`, hook `useSessao.ts` e função `requisicaoAutenticada` em `api.ts`.
+    * Rotas por papel em `Rotas.tsx` e Navbar com links conforme o papel e contadores.
+  * **Testes:** `tests/regras-papeis.test.cjs` com 15 casos (aluno barrado com 403, professor liberado, papel removido barrado na hora, falha do banco gera 503, autor não modera o próprio material e admin não remove o próprio acesso). Total de 21 testes passando, `tsc` sem erros e `vite build` ok.
+  * **Incidente:** o `backend/.env` voltou para `PORT=4000`, provavelmente salvo por uma aba antiga aberta no editor. A porta foi corrigida para `3333` e o back-end reiniciado.
+
+## Fase 31: Aplicação da Migration no Supabase e Primeiro Administrador
+* **Prompt:** *"pode fazer."* / *"[Print do SQL Editor do Supabase: 'Sucesso. Nenhuma linha retornada.']"* / *"pode rodar"*
+* **Objetivo/Solução:** A integração do Supabase recusou o acesso (`You do not have permission`) porque o projeto do banco pertence a outra conta da equipe. A alternativa foi executar o arquivo da migration manualmente no **SQL Editor**.
+* **Ação Executada:** Migration aplicada pelo usuário no SQL Editor. Verificação feita pelo próprio back-end: a tabela `solicitacao_papel` existe e os 6 usuários ficaram com o papel ALUNO, nenhum sem papel. Execução de `npm run criar-admin` com a matrícula do usuário e confirmação no banco dos papéis `ALUNO, ADMINISTRADOR`.
+
+## Fase 32: Ajustes Visuais da Barra de Navegação
+* **Prompt:** *"deixa essa barra aí maior, para que possa colocar a logo da faculdade pequenininha primeiro, depois vem repositório acadêmico, um botão de início que vai ficar aparecendo sempre... e retirar o botão lá de baixo sair."* / *"consegue deixar logo da faculdade maior ?"* / *"diminui os botões pra ficar tudo em uma linha só"*
+* **Objetivo/Solução:** Reorganizar a Navbar na ordem logo → título → Início → links conforme o papel, deixando um único botão Sair.
+* **Ação Executada:** Brasão (`/aba.png`) adicionado na Navbar, ampliado para `h-20 w-20`. Link "Início" sempre visível (vai para `/repositorio` com login e para `/` sem login). Botão "Sair da Conta" removido do `Rodape.tsx`. Botões e textos reduzidos, com `flex-nowrap` e `whitespace-nowrap`, para caber em uma linha.
+
+## Fase 33: Commit, Push e Pull Request da Moderação
+* **Prompt:** *"Faça o commit"* / *"pode fazer o push"* / *"faz a descrição pra mim"*
+* **Ação Executada:** Criação da branch `feat/moderacao-e-papeis` e dois commits: o primeiro com proxy e `pt-BR`, o segundo com a funcionalidade de moderação. Push para o GitHub e redação do título e da descrição do Pull Request. O PR **#4** foi aceito na `main`.
+
+## Fase 34: Deploy na Vercel (Front-end + API no Mesmo Endereço)
+* **Prompt:** *"agora preciso fazer o deploy"* / *"[Prints do painel da Vercel: variáveis de ambiente, opção 'Services' e tela 'Implantado em Produção']"*
+* **Objetivo/Solução:**
+  * **Hospedagem:** escolhida a opção "Tudo na Vercel". O limite de upload caiu de **10 MB para 4 MB**, porque a Vercel aceita no máximo 4,5 MB por requisição.
+  * **Módulos:** o front-end usa ESM e o back-end usa CommonJS. Para evitar conflito, a API passa a ser **empacotada com esbuild** num único arquivo durante o build.
+* **Ação Executada:**
+  * **Código:**
+    * `backend/src/app.ts` passa a exportar o Express, e `server.ts` só faz o `listen` local.
+    * `api/index.js` é a Função da Vercel para `/api/*`.
+    * Script `npm run bundle` no back-end.
+    * `vercel.json` com instalação, build e rotas, incluindo o redirecionamento das páginas do React para `index.html`.
+    * Tratamento de erros de upload em JSON (413 e 400).
+  * **Simulação local** da função exatamente como a Vercel a executa: health, materiais e rotas protegidas ok.
+  * **Fork:** a integração da Vercel não tinha acesso ao repositório principal (`endrew2000`), então o deploy foi ligado ao **fork** `Bernardino-jr/Projeto_Josivan`, com a `main` atualizada por *fast-forward*. A criação automática do projeto pela integração foi negada (403) e foi feita pelo painel.
+  * **Painel:** configuradas as variáveis `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e um **novo** `JWT_SECRET`, sem importar o `.env` inteiro. Troca do modo "Services" para **"Vite"**.
+  * **Verificação no ar:** `/api/health` com `bancoConectado: true`, listagem de materiais ok, `/repositorio` sem 404 e acesso público sem login da Vercel.
+
+## Fase 35: Suporte ao Colega no GitHub Codespaces (Login Falhando)
+* **Prompt:** *"meu amigo atualizou o projeto no pc dele, e não esta conseguindo fazer login"* / *"como fazer isso ?"* (print do terminal) / *"[Print do .env da raiz com VITE_API_URL=https://...-3333.app.github.dev/api]"*
+* **Objetivo/Solução:** O terminal mostrava o back-end funcionando na `3333`. A causa era um `.env` na **raiz** com `VITE_API_URL` apontando para a porta 3333 pública do Codespaces, que é **privada** por padrão, o que fazia o navegador bloquear a chamada. Com o proxy do Vite (Fase 25), essa variável deixou de ser necessária e passou a atrapalhar.
+* **Ação Executada:** Orientação para comentar a linha `VITE_API_URL` e reiniciar o Vite. Também foi explicado como localizar o terminal do back-end, tirar print (`Windows + Shift + S`) e interpretar as mensagens (`EADDRINUSE`, aviso de credenciais, `Cannot find module`).
+
+## Fase 36: README Profissional e Modelo de Configuração
+* **Prompt:** *"Faz um readme PERFEITO pra eu colocar no Github"*
+* **Objetivo/Solução:** Substituir o README padrão do template do Vite por uma documentação real do projeto, conferida contra o código: versões, rotas e tabelas.
+* **Ação Executada:**
+  * **README novo:** cabeçalho com brasão e selos, funcionalidades por papel, arquitetura com diagrama Mermaid, estrutura de pastas, como rodar (dois terminais e primeiro admin), testes, tabela completa da API, banco de dados, deploy e como contribuir.
+  * **Configuração:** criação do `backend/.env.example` sem segredos e liberação dele no `.gitignore` (`!.env.example`), mantendo o `.env` ignorado.
+  * **Segurança:** removido o link de **convite** do time do Figma, porque num repositório público daria acesso a qualquer pessoa.
+
+## Fase 37: Pipeline CI/CD no GitHub Actions (Solicitação do Professor)
+* **Prompt:** *"sim, mas antes preciso que voce faça algo solicitado pelo professor: 'Pipeline CI/CD no Github Actons. - .github/workflows'"*
+* **Objetivo/Solução:** Automatizar a verificação de qualidade em todo push e PR (CI) e a publicação em produção na `main` (CD).
+* **Ação Executada:**
+  * **Workflow:** criação de `.github/workflows/ci-cd.yml`.
+    * **Job `ci`:** `npm ci` do front e do back → ESLint → `tsc` do front e do back → testes → build do Vite → empacotamento da API, conferindo que ela carrega.
+    * **Job `deploy`:** só em push na `main` e após a CI. Usa a Vercel CLI com os secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` e é pulado com aviso se eles não existirem.
+  * **Ajustes:** o ESLint passou a ignorar o arquivo gerado `api/_backend.cjs`. As ações foram atualizadas para `actions/checkout@v5` e `actions/setup-node@v5` (Node 24) após o aviso de descontinuação do Node 20.
+  * **Resultado:** a CI rodou no GitHub e **passou** (~13 s). PR **#5** aceito na `main`.
+  * **Pendente:** um admin do repositório precisa cadastrar os 3 secrets da Vercel para o deploy automático pela `main` principal.
+
+## Fase 38: Novo Endereço do Site
+* **Prompt:** *"eu consigo mudar o nome do site?"* / *"https://acervo-ads-uninassau.vercel.app/"*
+* **Objetivo/Solução:** Trocar o endereço gerado automaticamente (`projeto-josivan.vercel.app`) por um nome descritivo, em **Settings → Domains** da Vercel.
+* **Ação Executada:** Novo domínio verificado: página, `/repositorio` e `/api/health` com `bancoConectado: true`, sem exigir login. Atualização do endereço no README e no workflow (commit `14db0fe`) e redação do PR correspondente. Observação: o endereço antigo passou a responder 404, e a recomendação é redirecioná-lo para o novo.
+
+## Fase 39: Destaque da Página Atual no Menu
+* **Prompt:** *"Quando eu clicar em um desses botões, tem que destacar o botão. Preciso que você faça um destaque para eu saber em que aba eu estou."* / *"tem que ficar nesse padrão. [Print das abas 'Todos os Materiais' em pílula amarela]"*
+* **Objetivo/Solução:** Indicar visualmente a página ativa usando a rota atual (`useLocation`), com o mesmo padrão visual das abas de categoria.
+* **Ação Executada:** Na `Navbar.tsx`, o link cuja rota coincide com a atual recebe as mesmas classes do `Tabs.tsx` (`bg-[yellow] text-blue-700`, pílula `rounded-full px-4 py-1.5`) e `aria-current="page"` para acessibilidade. "Início" fica ativo em `/repositorio`. Teste novo em `tests/menu-ativo.test.cjs` (3 casos) e atualização do dublê em `sair.test.cjs`. Total: 24 testes passando, tipos e lint ok. Trabalho na branch `feat/destaque-menu`.
+
+### Estado ao final do dia (28/11/2026)
+* **Sistema no ar:** https://acervo-ads-uninassau.vercel.app (front-end + API na Vercel, banco no Supabase).
+* **Funcionalidades novas:** moderação de materiais, gestão de papéis pela tela "Usuários", "Meus envios" e menu por papel com destaque da página atual.
+* **Qualidade:** pipeline CI/CD no GitHub Actions e 24 testes automatizados.
+* **Pendências:**
+  * Cadastrar os secrets da Vercel no repositório principal (precisa de admin).
+  * Redirecionar o domínio antigo.
+  * Commit e PR da branch `feat/destaque-menu`.
