@@ -6,6 +6,7 @@ import { Tabs } from '../components/Tabs';
 import { Modal } from '../components/Modal';
 import { Rodape } from '../components/Rodape';
 import { URL_BASE_API } from '../services/api';
+import { useContadores, useSessao } from '../services/useSessao';
 
 interface MaterialAPI {
   id_material: number;
@@ -20,6 +21,8 @@ interface MaterialAPI {
 }
 
 export function Repositorio() {
+  const { sessao } = useSessao();
+  const contadores = useContadores(sessao);
   const [modalAberto, setModalAberto] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState('Todos');
   const [materiais, setMateriais] = useState<MaterialAPI[]>([]);
@@ -66,7 +69,7 @@ export function Repositorio() {
     <div className="min-h-screen relative z-0 bg-slate-50">
       <div className="absolute inset-0 opacity-10 bg-[url('/uninassau-bg.jpg')] bg-center bg-contain bg-no-repeat bg-fixed pointer-events-none" />
       <main className="max-w-6xl mx-auto p-6 relative z-10">
-        <Navbar />
+        <Navbar sessao={sessao} contadores={contadores} />
         <h1 className="text-2xl font-medium text-blue-700 mt-4">
           Materiais de Estudo
         </h1>

@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { buscarPapeis } from '../services/papeis';
+import { temAlgumPapel } from '../services/regrasPapeis';
 
 const CHAVE_SECRETA_JWT = process.env.JWT_SECRET || 'uninassau_ads_repositorio_chave_secreta_2026';
 const PREFIXO_BEARER = 'Bearer ';
@@ -35,3 +37,37 @@ export function verificarToken(req: RequisicaoAutenticada, res: Response, next: 
     return res.status(401).json({ erro: 'Sessão expirada ou token inválido.' });
   }
 }
+export interface RequisicaoComPapeis extends RequisicaoAutenticada {
+  papeis?: string[];
+}
+
+type BuscarPapeis = (idUsuario: number) => Promise<string[]>;
+
+// Cria o "porteiro" de permissão. Os papéis são lidos do banco a cada pedido,
+// então uma promoção ou remoção de papel vale imediatamente.
+// Usar sempre DEPOIS de verificarToken.
+export function criarExigirPapel(buscar: BuscarPapeis) {
+  return (...exigidos: string[]) =>
+    async (req: RequisicaoComPapeis, res: Response, next: NextFunction) => {
+      const idUsuario = req.usuario?.id_usuario;
+      if (!idUsuario) {
+        return res.status(401).json({ erro: 'Acesso negado. Token de autenticação ausente.' });
+      }
+
+      let papeis: string[];
+      try {
+        papeis = await buscar(idUsuario);
+      } catch {
+        return res.status(503).json({ erro: 'Não foi possível verificar suas permissões agora.' });
+      }
+
+      if (!temAlgumPapel(papeis, exigidos)) {
+        return res.status(403).json({ erro: 'Você não tem permissão para esta ação.' });
+      }
+
+      req.papeis = papeis;
+      return next();
+    };
+}
+
+export const exigirPapel = criarExigirPapel(buscarPapeis);

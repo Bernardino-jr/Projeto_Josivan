@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import { supabase } from '../config/supabase';
-import { verificarToken, RequisicaoAutenticada } from '../middlewares/authMiddleware';
+import { verificarToken, exigirPapel, RequisicaoAutenticada } from '../middlewares/authMiddleware';
+import { PAPEIS_MODERACAO, validarModeracao } from '../services/regrasPapeis';
 
 const router = Router();
 
@@ -14,7 +15,25 @@ const TIPOS_MIME_PERMITIDOS = [
   'image/png',
   'text/plain',
 ];
-const STATUS_VALIDOS_MODERACAO = ['APROVADO', 'REJEITADO'];
+const CAMPOS_MATERIAL = `
+  id_material,
+  titulo,
+  descricao,
+  tipo_material,
+  status,
+  data_envio,
+  id_usuario_autor,
+  material_turma (
+    turma (
+      semestre,
+      disciplina ( nome )
+    )
+  ),
+  arquivo (
+    nome_arquivo,
+    caminho_arquivo
+  )
+`;
 
 const uploadArquivo = multer({
   storage: multer.memoryStorage(),
@@ -27,6 +46,27 @@ const uploadArquivo = multer({
     callback(null, true);
   },
 });
+
+// Gera URL assinada temporária (10 min) para o bucket privado 'materiais'
+// e simplifica a turma para o formato que o front-end usa.
+async function anexarLinkAssinado(material: any) {
+  const registroArquivo = material.arquivo?.[0];
+  let urlDownload: string | null = null;
+
+  if (registroArquivo?.caminho_arquivo) {
+    const { data: linkAssinado } = await supabase!.storage
+      .from(BUCKET_STORAGE)
+      .createSignedUrl(registroArquivo.caminho_arquivo, TEMPO_EXPIRACAO_LINK_SEGUNDOS);
+
+    urlDownload = linkAssinado?.signedUrl || null;
+  }
+
+  return {
+    ...material,
+    turma: material.material_turma?.[0]?.turma || null,
+    url_download: urlDownload,
+  };
+}
 
 function gerarNomeUnicoArquivo(nomeOriginal: string): string {
   const nomeSanitizado = nomeOriginal.replace(/\s+/g, '_');
@@ -43,24 +83,7 @@ router.get('/', async (req: Request, res: Response) => {
 
   let consulta = supabase
     .from('material')
-    .select(`
-      id_material,
-      titulo,
-      descricao,
-      tipo_material,
-      status,
-      data_envio,
-      material_turma (
-        turma (
-          semestre,
-          disciplina ( nome )
-        )
-      ),
-      arquivo (
-        nome_arquivo,
-        caminho_arquivo
-      )
-    `)
+    .select(CAMPOS_MATERIAL)
     .eq('status', 'APROVADO')
     .order('data_envio', { ascending: false });
 
@@ -78,29 +101,7 @@ router.get('/', async (req: Request, res: Response) => {
     return res.status(400).json({ erro: error.message });
   }
 
-  // Gera URL assinada temporária (10 min) para o bucket privado 'materiais'
-  const materiaisComUrlAssinada = await Promise.all(
-    (materiais || []).map(async (material: any) => {
-      const registroArquivo = material.arquivo?.[0];
-      let urlDownload: string | null = null;
-
-      if (registroArquivo?.caminho_arquivo) {
-        const { data: linkAssinado } = await supabase!.storage
-          .from(BUCKET_STORAGE)
-          .createSignedUrl(registroArquivo.caminho_arquivo, TEMPO_EXPIRACAO_LINK_SEGUNDOS);
-
-        urlDownload = linkAssinado?.signedUrl || null;
-      }
-
-      const primeiraTurma = material.material_turma?.[0]?.turma;
-
-      return {
-        ...material,
-        turma: primeiraTurma || null,
-        url_download: urlDownload,
-      };
-    })
-  );
+  const materiaisComUrlAssinada = await Promise.all((materiais || []).map(anexarLinkAssinado));
 
   return res.status(200).json(materiaisComUrlAssinada);
 });
@@ -186,59 +187,124 @@ router.post(
   }
 );
 
-// 3. PATCH /api/materiais/:id/status — Aprovar ou Rejeitar material com histórico real
-router.patch('/:id/status', verificarToken, async (req: RequisicaoAutenticada, res: Response) => {
-  const { id } = req.params;
-  const { status, motivo } = req.body;
+// 3. GET /api/materiais/pendentes — Fila de moderação (Professor, Moderador, Admin)
+router.get(
+  '/pendentes',
+  verificarToken,
+  exigirPapel(...PAPEIS_MODERACAO),
+  async (_req: RequisicaoAutenticada, res: Response) => {
+    const { data: materiais, error } = await supabase!
+      .from('material')
+      .select(`${CAMPOS_MATERIAL}, autor:usuario!fk_material_autor ( nome_completo, matricula )`)
+      .eq('status', 'PENDENTE')
+      .order('data_envio', { ascending: true });
 
-  if (!STATUS_VALIDOS_MODERACAO.includes(status)) {
-    return res.status(400).json({ erro: 'Status inválido. Use APROVADO ou REJEITADO.' });
+    if (error) {
+      return res.status(400).json({ erro: error.message });
+    }
+
+    return res.status(200).json(await Promise.all((materiais || []).map(anexarLinkAssinado)));
   }
+);
 
-  if (status === 'REJEITADO' && (!motivo || !String(motivo).trim())) {
-    return res.status(400).json({ erro: 'O motivo é obrigatório ao rejeitar um material.' });
-  }
-
+// 4. GET /api/materiais/meus — Materiais enviados pela pessoa logada, com o motivo da rejeição
+router.get('/meus', verificarToken, async (req: RequisicaoAutenticada, res: Response) => {
   if (!supabase) {
     return res.status(503).json({ erro: 'Banco de dados ainda não configurado no .env.' });
   }
 
-  // Lê o status atual antes de atualizar
-  const { data: materialAtual, error: erroBusca } = await supabase
+  const { data: materiais, error } = await supabase
     .from('material')
-    .select('status')
-    .eq('id_material', Number(id))
-    .single();
+    .select(`
+      id_material,
+      titulo,
+      descricao,
+      tipo_material,
+      status,
+      data_envio,
+      moderacao ( status_novo, motivo, data_moderacao )
+    `)
+    .eq('id_usuario_autor', req.usuario!.id_usuario)
+    .order('data_envio', { ascending: false });
 
-  if (erroBusca || !materialAtual) {
-    return res.status(404).json({ erro: 'Material não encontrado.' });
+  if (error) {
+    return res.status(400).json({ erro: error.message });
   }
 
-  const { data: materialAtualizado, error: erroUpdate } = await supabase
-    .from('material')
-    .update({ status })
-    .eq('id_material', Number(id))
-    .select('id_material, titulo, status')
-    .single();
+  const resultado = (materiais || []).map(({ moderacao, ...material }: any) => {
+    const ultimaRejeicao = (moderacao || [])
+      .filter((registro: any) => registro.status_novo === 'REJEITADO')
+      .sort((a: any, b: any) => String(b.data_moderacao).localeCompare(String(a.data_moderacao)))[0];
 
-  if (erroUpdate) {
-    return res.status(400).json({ erro: erroUpdate.message });
-  }
-
-  await supabase.from('moderacao').insert([
-    {
-      id_material: Number(id),
-      id_moderador: req.usuario?.id_usuario,
-      status_anterior: materialAtual.status,
-      status_novo: status,
-      motivo: motivo || null,
-    },
-  ]);
-
-  return res.status(200).json({
-    mensagem: `Material marcado como ${status}.`,
-    material: materialAtualizado,
+    return {
+      ...material,
+      motivo_rejeicao: material.status === 'REJEITADO' ? ultimaRejeicao?.motivo ?? null : null,
+      data_rejeicao: material.status === 'REJEITADO' ? ultimaRejeicao?.data_moderacao ?? null : null,
+    };
   });
+
+  return res.status(200).json(resultado);
 });
+
+// 5. PATCH /api/materiais/:id/status — Aprovar ou Rejeitar (Professor, Moderador, Admin)
+router.patch(
+  '/:id/status',
+  verificarToken,
+  exigirPapel(...PAPEIS_MODERACAO),
+  async (req: RequisicaoAutenticada, res: Response) => {
+    const idMaterial = Number(req.params.id);
+    const { status, motivo } = req.body;
+
+    const { data: materialAtual } = await supabase!
+      .from('material')
+      .select('status, id_usuario_autor')
+      .eq('id_material', idMaterial)
+      .maybeSingle();
+
+    const erroRegra = validarModeracao({
+      material: materialAtual,
+      idModerador: req.usuario?.id_usuario,
+      status,
+      motivo,
+    });
+    if (erroRegra) {
+      return res.status(erroRegra.status).json({ erro: erroRegra.erro });
+    }
+
+    // O filtro por status evita que dois moderadores decidam o mesmo material ao mesmo tempo.
+    const { data: materialAtualizado, error: erroUpdate } = await supabase!
+      .from('material')
+      .update({ status })
+      .eq('id_material', idMaterial)
+      .eq('status', 'PENDENTE')
+      .select('id_material, titulo, status')
+      .maybeSingle();
+
+    if (erroUpdate) {
+      return res.status(400).json({ erro: erroUpdate.message });
+    }
+    if (!materialAtualizado) {
+      return res.status(409).json({ erro: 'Este material já foi moderado.' });
+    }
+
+    const { error: erroHistorico } = await supabase!.from('moderacao').insert([
+      {
+        id_material: idMaterial,
+        id_moderador: req.usuario!.id_usuario,
+        status_anterior: 'PENDENTE',
+        status_novo: status,
+        motivo: status === 'REJEITADO' ? String(motivo).trim() : null,
+      },
+    ]);
+    if (erroHistorico) {
+      console.error('Falha ao gravar histórico de moderação:', erroHistorico.message);
+    }
+
+    return res.status(200).json({
+      mensagem: `Material marcado como ${status}.`,
+      material: materialAtualizado,
+    });
+  }
+);
 
 export default router;
