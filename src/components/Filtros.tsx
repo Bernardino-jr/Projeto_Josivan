@@ -7,6 +7,7 @@ interface FiltrosProps {
 export function Filtros({ abrirModal, termoBusca, aoMudarBusca }: FiltrosProps) {
   return (
     <div className="w-full p-3 bg-white rounded-lg border border-gray-200">
+      {/* A lista já é filtrada enquanto se digita; o submit só evita recarregar a página. */}
       <form
         onSubmit={(e) => e.preventDefault()}
         className="flex gap-4"

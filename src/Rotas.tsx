@@ -12,6 +12,8 @@ interface RotaPrivadaProps {
   children: ReactNode;
 }
 
+// Só confere se existe um token salvo. Se ele estiver vencido, a primeira
+// chamada à API recebe 401 e requisicaoAutenticada leva a pessoa ao login.
 function RotaPrivada({ children }: RotaPrivadaProps) {
   const estaAutenticado = Boolean(obterToken());
   return estaAutenticado ? <>{children}</> : <Navigate to="/" replace />;
@@ -38,7 +40,7 @@ export function Rotas() {
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
 
-        {/* Rotas Protegidas: exigem token JWT válido no localStorage */}
+        {/* Rotas protegidas: exigem login */}
         <Route
           path="/repositorio"
           element={

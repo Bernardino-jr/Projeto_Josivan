@@ -1,3 +1,5 @@
+// Sem VITE_API_URL, usa o mesmo domínio: na Vercel o /api é a própria função,
+// e em desenvolvimento o Vite repassa /api ao back-end local (vite.config.js).
 const URL_BASE_API = import.meta.env.VITE_API_URL || '/api';
 const CHAVE_TOKEN_STORAGE = '@uninassau_ads:token';
 const CHAVE_USUARIO_STORAGE = '@uninassau_ads:usuario';
@@ -22,6 +24,7 @@ export function encerrarSessao(): void {
   localStorage.removeItem(CHAVE_USUARIO_STORAGE);
 }
 
+// Deve ser igual a PAPEIS_MODERACAO em backend/src/services/regrasPapeis.ts.
 export const PAPEIS_MODERACAO = ['PROFESSOR', 'MODERADOR', 'ADMINISTRADOR'];
 
 export interface Sessao {

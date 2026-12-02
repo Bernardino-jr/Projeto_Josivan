@@ -11,6 +11,7 @@ export default defineConfig({
     host: true,
     port: 4000,
     allowedHosts: true,
+    // Em desenvolvimento, as chamadas a /api vão para o back-end local.
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:3333',

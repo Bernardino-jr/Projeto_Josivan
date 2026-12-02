@@ -10,6 +10,7 @@ export function useSessao() {
   useEffect(() => {
     if (!obterToken()) return;
 
+    // "ativo" impede atualizar o estado se a tela for fechada antes da resposta chegar.
     let ativo = true;
     requisicaoAutenticada<Sessao>('/auth/eu')
       .then((dados) => { if (ativo) setSessao(dados); })
@@ -28,6 +29,7 @@ export interface Contadores {
 }
 
 // Números exibidos ao lado de "Moderação" e "Usuários" no menu.
+// Se a busca falhar, o contador apenas fica em 0 (os erros são ignorados de propósito).
 export function useContadores(sessao: Sessao | null) {
   const [contadores, setContadores] = useState<Contadores>({ materiaisPendentes: 0, pedidosPendentes: 0 });
 

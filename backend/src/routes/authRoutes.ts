@@ -103,6 +103,8 @@ router.post('/login', async (req: Request, res: Response) => {
     .eq('matricula', matricula)
     .single();
 
+  // A mesma mensagem para matrícula ou senha erradas não revela
+  // a quem tenta adivinhar quais matrículas existem.
   if (error || !usuario || !usuario.ativo || !usuario.senha_hash) {
     return res.status(401).json({ erro: 'Matrícula ou senha inválidos.' });
   }

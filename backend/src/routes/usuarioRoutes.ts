@@ -5,6 +5,7 @@ import { atribuirPapel, buscarIdPapel } from '../services/papeis';
 import { NomePapel, PAPEIS, validarNovosPapeis } from '../services/regrasPapeis';
 
 // Todas as rotas deste arquivo são exclusivas do ADMINISTRADOR.
+// O "supabase!" abaixo é seguro: sem banco, exigirPapel já responde 503 antes.
 const router = Router();
 router.use(verificarToken, exigirPapel('ADMINISTRADOR'));
 

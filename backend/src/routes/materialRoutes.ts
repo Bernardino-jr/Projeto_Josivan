@@ -69,12 +69,15 @@ async function anexarLinkAssinado(material: any) {
   };
 }
 
+// O prefixo com a data em milissegundos evita que dois arquivos com o mesmo
+// nome se sobrescrevam no bucket.
 function gerarNomeUnicoArquivo(nomeOriginal: string): string {
   const nomeSanitizado = nomeOriginal.replace(/\s+/g, '_');
   return `${Date.now()}-${nomeSanitizado}`;
 }
 
 // 1. GET /api/materiais — Lista materiais aprovados com links assinados temporários
+// Rota pública: não exige login.
 router.get('/', async (req: Request, res: Response) => {
   if (!supabase) {
     return res.status(503).json({ erro: 'Banco de dados ainda não configurado no .env.' });
@@ -189,6 +192,7 @@ router.post(
 );
 
 // 3. GET /api/materiais/pendentes — Fila de moderação (Professor, Moderador, Admin)
+// Nas rotas com exigirPapel, o "supabase!" é seguro: sem banco, o middleware já responde 503.
 router.get(
   '/pendentes',
   verificarToken,
@@ -232,6 +236,8 @@ router.get('/meus', verificarToken, async (req: RequisicaoAutenticada, res: Resp
     return res.status(400).json({ erro: error.message });
   }
 
+  // Um material pode ter vários registros de moderação; o motivo mostrado
+  // é o da rejeição mais recente.
   const resultado = (materiais || []).map(({ moderacao, ...material }: any) => {
     const ultimaRejeicao = (moderacao || [])
       .filter((registro: any) => registro.status_novo === 'REJEITADO')

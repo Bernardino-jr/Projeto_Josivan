@@ -44,6 +44,8 @@ export function Modal({ fecharModal, aoEnviarComSucesso }: ModalProps) {
 
     setEnviando(true);
 
+    // Usa fetch direto (e não requisicaoAutenticada) porque o envio de arquivo
+    // não pode ter Content-Type JSON: o navegador define o multipart sozinho.
     try {
       const resposta = await fetch(`${URL_BASE_API}/materiais`, {
         method: 'POST',

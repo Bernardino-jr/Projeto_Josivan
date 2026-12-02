@@ -8,6 +8,8 @@ export const PAPEIS_MODERACAO: NomePapel[] = ['PROFESSOR', 'MODERADOR', 'ADMINIS
 
 const STATUS_DECISAO_MODERACAO = ['APROVADO', 'REJEITADO'];
 
+// As validações devolvem o erro a responder (status HTTP + mensagem)
+// ou null quando a ação é permitida.
 export interface ErroRegra {
   status: number;
   erro: string;

@@ -3,6 +3,8 @@ import jwt from 'jsonwebtoken';
 import { buscarPapeis } from '../services/papeis';
 import { temAlgumPapel } from '../services/regrasPapeis';
 
+// O valor fixo é só para desenvolvimento; em produção defina JWT_SECRET.
+// Precisa ser a mesma chave usada para assinar o token em authRoutes.ts.
 const CHAVE_SECRETA_JWT = process.env.JWT_SECRET || 'uninassau_ads_repositorio_chave_secreta_2026';
 const PREFIXO_BEARER = 'Bearer ';
 
@@ -23,6 +25,7 @@ function extrairTokenDoCabecalho(cabecalhoAutorizacao?: string): string | null {
   return cabecalhoAutorizacao.slice(PREFIXO_BEARER.length).trim();
 }
 
+// Valida o token "Bearer" e guarda em req.usuario os dados de quem está logado.
 export function verificarToken(req: RequisicaoAutenticada, res: Response, next: NextFunction) {
   const token = extrairTokenDoCabecalho(req.headers.authorization);
 
