@@ -48,6 +48,7 @@ export function Repositorio() {
     carregarMateriaisAprovados();
   }, []);
 
+  // Aba e busca são aplicadas aqui no navegador, sobre a lista já carregada.
   const materiaisFiltrados = materiais.filter((item) => {
     const bateCategoria =
       abaAtiva === 'Todos' ||
@@ -85,7 +86,8 @@ export function Repositorio() {
         <Tabs abaAtiva={abaAtiva} setAbaAtiva={setAbaAtiva} />
 
         <div className="mt-6">
-          <div className="grid grid-cols-5 gap-4 px-4 py-3 text-xs font-bold text-blue-700 uppercase border-b border-gray-200 bg-gray-50 mb-4">
+          {/* Cabeçalho só aparece em telas largas; no celular cada linha vira um cartão. */}
+          <div className="hidden md:grid grid-cols-5 gap-4 px-4 py-3 text-xs font-bold text-blue-700 uppercase border-b border-gray-200 bg-gray-50 mb-4">
             <span>Material / Assunto</span>
             <span>Disciplina</span>
             <span>Período</span>

@@ -22,10 +22,8 @@ export function Navbar({ sessao = null, contadores }: NavbarProps = {}) {
   }
 
   // Cada pessoa vê só os links que pode usar.
-  // "Início" aparece sempre: logado vai para o repositório, deslogado para o login.
-  const links: LinkMenu[] = [
-    { rotulo: 'Início', caminho: obterToken() ? '/repositorio' : '/' },
-  ];
+  // Sem login (tela inicial) não há links: "Início" só aparece para quem entrou.
+  const links: LinkMenu[] = obterToken() ? [{ rotulo: 'Início', caminho: '/repositorio' }] : [];
   if (sessao) {
     links.push({ rotulo: 'Meus envios', caminho: '/meus-envios' });
     if (temAlgumPapel(sessao, PAPEIS_MODERACAO)) {
@@ -36,13 +34,15 @@ export function Navbar({ sessao = null, contadores }: NavbarProps = {}) {
     }
   }
 
+  // flex-wrap: em telas estreitas os itens descem para a linha de baixo
+  // em vez de deixar a página mais larga que a tela.
   return (
-    <nav className="bg-white border-b border-gray-200 py-4 px-6 flex flex-nowrap gap-4 justify-between items-center shadow-sm relative z-10">
-      
+    <nav className="bg-white border-b border-gray-200 py-4 px-4 md:px-6 flex flex-wrap gap-4 justify-between items-center shadow-sm relative z-10">
+
       {/* Esquerda: Logo + Título + menu conforme os papéis */}
-      <div className="flex flex-nowrap items-center gap-4">
-        <img src="/aba.png" alt="Logo UNINASSAU" className="h-20 w-20 object-contain" />
-        <h1 className="text-xl font-bold text-yellow-500 whitespace-nowrap">
+      <div className="flex flex-wrap items-center gap-2 md:gap-4">
+        <img src="/aba.png" alt="Logo UNINASSAU" className="h-12 w-12 md:h-20 md:w-20 object-contain" />
+        <h1 className="text-lg md:text-xl font-bold text-yellow-500 whitespace-nowrap">
           Repositório Acadêmico
         </h1>
         {links.map((link) => {
@@ -70,7 +70,7 @@ export function Navbar({ sessao = null, contadores }: NavbarProps = {}) {
       </div>
 
       {/* Direita: Link Oficial do Portal */}
-      <div className="flex flex-nowrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <a 
           href="https://aluno.sereduc.com/" 
           target="_blank" 

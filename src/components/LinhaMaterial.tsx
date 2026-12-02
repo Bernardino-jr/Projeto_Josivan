@@ -18,24 +18,21 @@ export function LinhaMaterial(props: Material) {
     window.open(props.urlDownload, '_blank', 'noopener,noreferrer');
   }
 
+  // No celular a linha vira um cartão de 2 colunas (título na largura toda);
+  // a partir de md (768px) volta a ser a linha de 5 colunas da tabela.
   return (
-    <div className="grid grid-cols-5 gap-4 px-4 py-4 items-center bg-white border-b border-gray-200 hover:bg-gray-50">
-      {/* Coluna 1: Material / Assunto */}
-      <div className="flex flex-col">
+    <div className="grid grid-cols-2 md:grid-cols-5 gap-x-4 gap-y-2 md:gap-4 px-4 py-4 items-center bg-white border-b border-gray-200 hover:bg-gray-50 wrap-break-word">
+      <div className="flex flex-col col-span-2 md:col-span-1">
         <strong className="text-yellow-500">{props.titulo}</strong>
         <span className="text-sm text-blue-700">{props.assunto}</span>
       </div>
 
-      {/* Coluna 2: Disciplina */}
       <p className="text-blue-700">{props.disciplina}</p>
 
-      {/* Coluna 3: Período */}
       <p className="text-yellow-500">{props.periodo}</p>
 
-      {/* Coluna 4: Formato */}
       <p className="text-blue-700">{props.formato}</p>
 
-      {/* Coluna 5: Acessar */}
       <div>
         <button
           type="button"

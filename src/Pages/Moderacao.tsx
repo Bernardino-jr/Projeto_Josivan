@@ -71,7 +71,8 @@ export function Moderacao() {
       )}
 
       <div className="mt-6">
-        <div className="grid grid-cols-6 gap-4 px-4 py-3 text-xs font-bold text-blue-700 uppercase border-b border-gray-200 bg-gray-50 mb-4">
+        {/* Cabeçalho só aparece em telas largas; no celular cada linha vira um cartão. */}
+        <div className="hidden md:grid grid-cols-6 gap-4 px-4 py-3 text-xs font-bold text-blue-700 uppercase border-b border-gray-200 bg-gray-50 mb-4">
           <span className="col-span-2">Material / Assunto</span>
           <span>Disciplina</span>
           <span>Autor</span>
@@ -90,7 +91,7 @@ export function Moderacao() {
             return (
               <div
                 key={material.id_material}
-                className="grid grid-cols-6 gap-4 px-4 py-4 items-center bg-white border-b border-gray-200"
+                className="grid grid-cols-2 md:grid-cols-6 gap-x-4 gap-y-2 md:gap-4 px-4 py-4 items-center bg-white border-b border-gray-200 wrap-break-word"
               >
                 <div className="flex flex-col col-span-2">
                   <strong className="text-yellow-500">{material.titulo}</strong>

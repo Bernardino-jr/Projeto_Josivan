@@ -29,6 +29,7 @@ export function Usuarios() {
   const { sessao } = useSessao();
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [solicitacoes, setSolicitacoes] = useState<Solicitacao[]>([]);
+  // Papéis marcados na tela e ainda não salvos, por id de usuário.
   const [edicoes, setEdicoes] = useState<Record<number, string[]>>({});
   const [busca, setBusca] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -166,8 +167,8 @@ export function Usuarios() {
         </button>
       </form>
 
-      {/* Todos os usuários */}
-      <div className="grid grid-cols-6 gap-4 px-4 py-3 text-xs font-bold text-blue-700 uppercase border-b border-gray-200 bg-gray-50">
+      {/* Todos os usuários (cabeçalho só em telas largas; no celular cada linha vira um cartão) */}
+      <div className="hidden md:grid grid-cols-6 gap-4 px-4 py-3 text-xs font-bold text-blue-700 uppercase border-b border-gray-200 bg-gray-50">
         <span className="col-span-2">Usuário</span>
         <span className="col-span-3">Papéis</span>
         <span></span>
@@ -183,12 +184,12 @@ export function Usuarios() {
           const alterado = usuario.id_usuario in edicoes;
           const souEu = usuario.id_usuario === sessao?.usuario.id_usuario;
           return (
-            <div key={usuario.id_usuario} className="grid grid-cols-6 gap-4 px-4 py-3 items-center bg-white border-b border-gray-200">
+            <div key={usuario.id_usuario} className="grid grid-cols-2 md:grid-cols-6 gap-x-4 gap-y-2 md:gap-4 px-4 py-3 items-center bg-white border-b border-gray-200 wrap-break-word">
               <div className="col-span-2 flex flex-col">
                 <strong className="text-gray-800">{usuario.nome_completo}{souEu ? ' (você)' : ''}</strong>
                 <span className="text-xs text-gray-500">{usuario.matricula} · {usuario.email}</span>
               </div>
-              <div className="col-span-3 flex flex-wrap gap-3">
+              <div className="col-span-2 md:col-span-3 flex flex-wrap gap-3">
                 {PAPEIS.map((papel) => {
                   const travado = souEu && papel === 'ADMINISTRADOR';
                   return (

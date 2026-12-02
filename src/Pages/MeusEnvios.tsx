@@ -37,7 +37,8 @@ export function MeusEnvios() {
       )}
 
       <div className="mt-6">
-        <div className="grid grid-cols-4 gap-4 px-4 py-3 text-xs font-bold text-blue-700 uppercase border-b border-gray-200 bg-gray-50 mb-4">
+        {/* Cabeçalho só aparece em telas largas; no celular cada linha vira um cartão. */}
+        <div className="hidden md:grid grid-cols-4 gap-4 px-4 py-3 text-xs font-bold text-blue-700 uppercase border-b border-gray-200 bg-gray-50 mb-4">
           <span>Material / Assunto</span>
           <span>Enviado em</span>
           <span>Situação</span>
@@ -52,9 +53,9 @@ export function MeusEnvios() {
           materiais.map((material) => (
             <div
               key={material.id_material}
-              className="grid grid-cols-4 gap-4 px-4 py-4 items-center bg-white border-b border-gray-200"
+              className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-2 md:gap-4 px-4 py-4 items-center bg-white border-b border-gray-200 wrap-break-word"
             >
-              <div className="flex flex-col">
+              <div className="flex flex-col col-span-2 md:col-span-1">
                 <strong className="text-yellow-500">{material.titulo}</strong>
                 <span className="text-sm text-blue-700">{material.descricao}</span>
               </div>
@@ -62,7 +63,7 @@ export function MeusEnvios() {
               <div>
                 <EtiquetaStatus status={material.status} />
               </div>
-              <p className="text-sm text-gray-700">
+              <p className="text-sm text-gray-700 col-span-2 md:col-span-1">
                 {material.status === 'REJEITADO' && material.motivo_rejeicao
                   ? `Motivo: ${material.motivo_rejeicao} (${formatarData(material.data_rejeicao)})`
                   : material.status === 'PENDENTE'
