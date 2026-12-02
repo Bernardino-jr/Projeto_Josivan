@@ -646,3 +646,62 @@ Pendente: decisão de autenticação (Supabase Auth x JWT próprio),
   * Cadastrar os secrets da Vercel no repositório principal (precisa de admin).
   * Redirecionar o domínio antigo.
   * Commit e PR da branch `feat/destaque-menu`.
+
+---
+
+# Trilha Qualidade do Código e Uso no Celular (01/12/2026)
+
+## Fase 40: Revisão Geral e Comentários no Código
+* **Prompt:** *"Preciso que você verifique o código, todos os códigos desse trabalho. E preciso que você comente o que os códigos fazem. Porém, eu preciso que você tenha cautela e cuidado para não deixar os códigos cheios de comentários..."*
+* **Objetivo/Solução:** Ler todo o projeto (back-end, front-end, SQL, testes e configuração) e comentar **apenas o "porquê"** que o código sozinho não mostra. Comentários que só repetiam o código foram retirados.
+* **Ação Executada:**
+  * **Comentários novos:**
+    * **Segurança:** a chave `service_role` ignora o RLS e por isso fica só no back-end; o valor fixo do `JWT_SECRET` serve apenas para desenvolvimento; o login usa a mesma mensagem para matrícula ou senha erradas, para não revelar quais matrículas existem.
+    * **Pontos que parecem erro mas não são:** o `supabase!` nas rotas com `exigirPapel`; o `fetch` direto no envio de arquivo (multipart, e não JSON); os erros ignorados de propósito nos contadores do menu.
+    * **Comportamentos:** a `RotaPrivada` só confere se existe token; o filtro do repositório roda no navegador; o prefixo de tempo no nome do arquivo; o motivo exibido é o da rejeição mais recente; o proxy `/api` do Vite; `PAPEIS_MODERACAO` duplicado no front e no back.
+  * **Comentários removidos:** `{/* BOTÃO 1 */}`, `{/* Coluna 2: Disciplina */}` e "1. Criamos o contrato tipado...".
+  * **Mantidos como estavam:** as migrations SQL e o workflow de CI, que já estavam bem comentados.
+  * **Problemas encontrados (não corrigidos, registrados como pendência):**
+    * O formulário envia `TXT`, mas o banco só aceita `PDF`, `IMAGEM` ou `TEXTO`, então o envio de TXT falha.
+    * As abas "Vídeos" (`VIDEO`) e "Planilhas/Textos" (`TXT`) filtram valores que não existem no banco e nunca mostram nada.
+    * Os ids de turma `4`, `5` e `6` estão fixos no `Modal.tsx`.
+    * Se gravar o material falhar depois do upload, o arquivo fica no Storage sem dono, e o erro ao gravar a tabela `arquivo` não é verificado.
+    * `src/App.css` é sobra do modelo do Vite e não é importado.
+
+## Fase 41: Dúvida — O que é Lint
+* **Prompt:** *"o que é lint ?"*
+* **Ação Executada:** Explicação de que o lint analisa o código **sem executá-lo** e aponta erros prováveis (variáveis e imports sem uso, uso errado de hooks do React). No projeto ele é o **ESLint** (`npm run lint`), que roda no CI em todo push. Também foi explicada a diferença entre lint, verificação de tipos (`tsc`) e testes.
+
+## Fase 42: Site Responsivo no Celular
+* **Prompt:** *"[Print do site no iPhone] não esta responsivo. quando entramos no projeto com um celular ficou assim... cuidado quando for alterar alguma coisa, para não mexer no que não deveria."*
+* **Objetivo/Solução:**
+  * **Causa 1:** a Navbar usava `flex-nowrap` e `whitespace-nowrap` (Fase 32). No celular ela ficava mais larga que a tela e empurrava a página, criando uma faixa branca à direita.
+  * **Causa 2:** as tabelas tinham colunas fixas (`grid-cols-5`, `grid-cols-4`, `grid-cols-6`), e no celular os textos se sobrepunham.
+  * **Regra adotada:** só classes responsivas do Tailwind, sem mudar lógica nem textos. A partir de `md` (768px), o layout de computador continua idêntico.
+* **Ação Executada:**
+  * **Navbar:** `flex-wrap` e logo menor no celular (`h-12`, e `h-20` a partir de `md`).
+  * **Abas (`Tabs.tsx`):** `flex-wrap` e `whitespace-nowrap` em cada botão.
+  * **Tabelas** (Repositório, Meus envios, Moderação e Usuários): no celular o cabeçalho some (`hidden md:grid`) e cada linha vira um cartão de 2 colunas, com o título na largura toda.
+  * **Verificação visual:** Chrome sem janela na largura de um iPhone (390px), com a API simulada. O conteúdo ficou com exatamente 390px em todas as telas, sem transbordar. Em 1280px o layout continuou igual ao anterior.
+
+## Fase 43: Remoção do "Início" na Tela de Login
+* **Prompt:** *"[Print da tela de login] retira o botão de inicio na tela inicial do projeto."*
+* **Objetivo/Solução:** Na tela de login o "Início" apontava para a própria tela. Isso substitui a regra da Fase 32, em que o link ficava sempre visível.
+* **Ação Executada:** Na `Navbar.tsx`, o link "Início" passa a ser montado só para quem está logado (vai para `/repositorio`). Na tela de login ficam só o logo, o título e "Acessar Portal do Aluno".
+
+## Fase 44: Commit, Pull Request e Deploy
+* **Prompt:** *"Ok, pode finalizar fazendo o commit depois do deploy, mas também não esqueça antes de deixar tudo comentado... e não esqueça de adicionar o que foi feito na pasta docs>prompts>fase1-setup.md"*
+* **Ação Executada:**
+  * **Comentários:** registro do padrão responsivo (cartão no celular, tabela a partir de 768px) e do `flex-wrap` da Navbar.
+  * **Branch e PR:** como a `feat/destaque-menu` já tinha sido aceita (PR **#7**), foi criada a branch `fix/responsivo-e-comentarios` a partir da `main`, com commit e Pull Request para a `main` do repositório principal.
+  * **Deploy:** atualização da `main` do fork `Bernardino-jr/Projeto_Josivan` (a que a Vercel publica, Fase 34) e conferência do site no ar.
+  * **Verificação:** tipos, lint, 24 testes e build ok.
+
+### Estado ao final do dia (01/12/2026)
+* **Sistema no ar:** https://acervo-ads-uninassau.vercel.app, agora utilizável no celular.
+* **Pendências:**
+  * Corrigir os valores de formato (`TXT` → `TEXTO`) no envio e nas abas, e decidir o que fazer com a aba "Vídeos".
+  * Carregar as turmas do banco em vez de usar ids fixos no formulário de envio.
+  * Tratar falhas no meio do envio de material (arquivo sem dono no Storage).
+  * Remover o `src/App.css` não utilizado.
+  * Cadastrar os secrets da Vercel no repositório principal (precisa de admin) e redirecionar o domínio antigo.
